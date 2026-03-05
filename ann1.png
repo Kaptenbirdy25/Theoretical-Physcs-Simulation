@@ -1,0 +1,160 @@
+# Python simulation of an electron in a 1d infinite box potential
+# Integrate time independent SE using the Verlet method
+# Locate eigenvalues by the shooting method
+# MW 250402
+import numpy as np
+import matplotlib.pyplot as plt
+
+def verlet(E, type):
+    #h=6.62607015e-34   # Plancks constant
+    #hbar=h/(2*np.pi) # Plancks constant
+    hbar = 1
+    #m=9.10938356e-31   # electron mass
+    m = 1
+    #e=1.60217662e-19   # electron charge=-e
+
+    N=1000              # number of mesh points
+    #a=1.0e-9           # well width a=1 nm
+    a = 1
+    #dx=a/N             # step length
+    dx = 4*a/N
+    dx2=dx**2          # step length squared
+    c=2.0*m/hbar**2    # constant in Schrödinger equation
+
+    # potential energy function
+    def V(x):
+        #y = 0.0
+        #y = x**2/2 # harmonic oscillator
+        y = x**2/2 + x**4 # anharmonic oscillator
+        return y
+
+    # initial values and lists
+    x = 0               # initial value of position x
+
+    if type == 'even':
+        # even solution
+        psi = 1.0           # wave function at initial position
+        dpsi = 0.0          # derivative of wave function at initial position
+
+    elif type == 'odd':
+        # odd solution
+        psi = 0.0           # wave function at initial position
+        dpsi = 1.0          # derivative of wave function at initial position
+
+    x_tab = []          # list to store positions for plot
+    psi_tab = []        # list to store wave function for plot
+    x_tab.append(x/a)
+    psi_tab.append(psi)
+
+    for i in range(N) :
+        d2psi = c*(V(x)-E)*psi
+        psi += dpsi*dx + 0.5*d2psi*dx2
+        d2psinew = c*(V(x+dx)-E)*psi
+        dpsi += 0.5*(d2psi+d2psinew)*dx
+        x += dx
+        x_tab.append(x/a)
+        psi_tab.append(psi)
+    return psi
+
+
+def draw(E, type, text):
+    #h=6.62607015e-34   # Plancks constant
+    #hbar=h/(2*np.pi) # Plancks constant
+    hbar = 1
+    #m=9.10938356e-31   # electron mass
+    m = 1
+    #e=1.60217662e-19   # electron charge=-e
+
+    N=1000              # number of mesh points
+    #a=1.0e-9           # well width a=1 nm
+    a = 1
+    #dx=a/N             # step length
+    dx = 4*a/N
+    dx2=dx**2          # step length squared
+    c=2.0*m/hbar**2    # constant in Schrödinger equation
+
+    # potential energy function
+    def V(x):
+        y = 0.0
+        #y = x**2/2 # harmonic oscillator
+        y = x**2/2 + x**4 # anharmonic oscillator
+        return y
+
+    # initial values and lists
+    x = 0               # initial value of position x
+
+    if type == "even":
+        # even solution
+        psi = 1.0           # wave function at initial position
+        dpsi = 0.0          # derivative of wave function at initial position
+
+    if type == 'odd':
+        # odd solution
+        psi = 0.0           # wave function at initial position
+        dpsi = 1.0          # derivative of wave function at initial position
+
+    x_tab = []          # list to store positions for plot
+    psi_tab = []        # list to store wave function for plot
+    x_tab.append(x/a)
+    psi_tab.append(psi)
+
+    for i in range(N) :
+        d2psi = c*(V(x)-E)*psi
+        psi += dpsi*dx + 0.5*d2psi*dx2
+        d2psinew = c*(V(x+dx)-E)*psi
+        dpsi += 0.5*(d2psi+d2psinew)*dx
+        x += dx
+        x_tab.append(x/a)
+        psi_tab.append(psi)
+
+    #print('psi(x=a)=',psi)
+    plt.close()
+    plt.plot(x_tab[:800], psi_tab[:800], linewidth=2, label = text)
+    plt.title(text)
+    #plt.xlim([0, 3])
+    plt.xlabel('x',fontsize=15)
+    plt.ylabel('$\psi$',fontsize=15)
+    #plt.savefig('psi.pdf')
+    plt.show()
+
+
+def bisection(interval, tol, type):
+    a, b = interval[0], interval[1]
+    mid = (a+b)/2
+    if b-a < tol: #Basecase
+        return mid
+    if verlet(a,type)*verlet(mid,type) < 0: #Rot in left interval
+        return bisection([a,mid], tol, type)
+    else:
+        return bisection([mid,b], tol, type)
+    
+
+def get_eigenvalues(n):
+    """Gets n first eigenvalues (both even and odd).
+    Input: n (int)
+    Output: list with elements [eigenvalues, type]"""
+    tol = 10**(-9)
+    E = 0
+    delta_E = 0.01
+    eigenvalues = []
+    while len(eigenvalues) < n:
+        if verlet(E,'even')*verlet(E+delta_E,'even') <= 0:
+            eigenvalues.append([bisection([E, E+delta_E], tol, 'even'), 'even'])
+        elif verlet(E,'odd')*verlet(E+delta_E,'odd') <= 0:
+            eigenvalues.append([bisection([E, E+delta_E], tol, 'odd'), 'odd'])
+        E = E+delta_E
+    return eigenvalues
+
+
+def main():
+    eigenvalues = get_eigenvalues(4)
+    for index, [eig, type] in enumerate(eigenvalues):
+        text = f"$\psi_{index+1}(x)$, $E_{index+1} = {round(eig, 3)}$"
+        draw(eig, type, text)
+        
+
+if __name__ == "__main__":
+    main()
+
+
+
